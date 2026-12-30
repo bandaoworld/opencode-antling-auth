@@ -1,8 +1,10 @@
 # opencode-antling-auth
 
+[中文](README.md) | [English](README.en.md)
+
 **magpie / OpenCode 供应商插件：蚂蚁百灵（Ant Ling）开放平台 API。**
 
-用自己的百灵 API Key 接入 OpenAI 兼容端点，magpie / OpenCode 直接可用；在 magpie 中还可以显示控制台余额与赠金。
+本插件登录百灵开放平台 API（`https://api.ant-ling.com/v1`）：用自己的百灵 API Key 接入 OpenAI 兼容端点，magpie / OpenCode 直接可用；在 magpie 中还可以通过浏览器登录读取控制台余额与赠金。
 
 ```bash
 # magpie 安装插件
@@ -63,10 +65,13 @@ magpie 中另提供「浏览器登录（补全赠金 / 余额）」，用于获�
 
 > 计费口径（官方《计量计费服务升级说明》FAQ #11）：`availableBalance` 为赠金抵扣券与充值余额之和；月度 ¥10 Token 抵扣券每月 1 日发放、仅当月有效，月末到期不结转。`resetsAt` 是按此口径估算的下个刷新点，实际以百灵控制台为准。
 
-### 控制台会话与隐私
+### 登录信息存在哪里
 
-- `consoleCookie` 只保存在本机 magpie 账号 metadata 中，与已有的 API Key 同级保管。
-- 插件只把它发给 `chat.ant-ling.com` 的上述两个只读接口，用于显示额度，不发送到其他地址。
+- magpie 把插件的登录信息保存在它的配置目录下的 `plugin-auth.json`（`~/.config/magpie/plugin-auth.json` 或 `$XDG_CONFIG_HOME/magpie/plugin-auth.json`，权限 600），格式与 OpenCode 的 `auth.json` 相同。本插件不另写配置文件。
+- **API Key 登录**：百灵 API Key 保存在 `plugin-auth.json` 的账号记录中；`metadata` 记录凭证标识、模型数量与接入地址。
+- **浏览器登录**：保存同一把 API Key，并把控制台会话 Cookie 写入该账号的 `metadata.consoleCookie`。
+- `consoleCookie` 只保存在本机 magpie 的账号 metadata 中，与已有的 API Key 同级保管；插件只把它发送给 `chat.ant-ling.com` 的上述两个只读接口，用于显示额度，不发送到其他地址。
+- OpenCode 中的 API Key 由 OpenCode 保存在自己的 `auth.json`；浏览器登录补全赠金 / 余额的功能在 magpie 中使用。
 - 控制台会话会过期；过期后卡片会提示「百灵控制台会话已失效」，重新走一次「浏览器登录（补全赠金 / 余额）」即可。
 
 ## 从 v0.1.0 升级 / 迁移
@@ -78,13 +83,23 @@ magpie 中另提供「浏览器登录（补全赠金 / 余额）」，用于获�
 
 ## 模型清单
 
-config 里给的是 Ling 系列初始占位目录。装好并登录后运行：
+config 里给的是 Ling 系列初始目录（占位，实际可用模型以上游 `/v1/models` 为准）：
+
+| 模型 ID | 名称 | 图片输入 | 推理 |
+|---|---|---|---|
+| `ling-3.2-flash` | Ling 3.2 Flash | 否 | 是 |
+| `ling-3.1-flash` | Ling 3.1 Flash | 否 | 是 |
+| `ling-3.0-flash-vl` | Ling 3.0 Flash VL | 是 | 否 |
+| `ling-3.0-flash` | Ling 3.0 Flash | 否 | 是 |
+| `ling-3.0-tiny` | Ling 3.0 Tiny | 否 | 否 |
+
+装好并登录后运行：
 
 ```bash
 magpie provider models antling
 ```
 
-magpie 会从上游 `/v1/models` 拉取真实模型目录并缓存。
+magpie 会从上游 `GET https://api.ant-ling.com/v1/models` 拉取真实模型目录并缓存；账号实际可用的模型以该接口返回为准。
 
 ## 自定义接入地址
 
