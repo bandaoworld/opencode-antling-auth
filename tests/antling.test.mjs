@@ -64,7 +64,7 @@ test('usage 读取控制台余额与赠金并映射为 magpie 额度', async () 
     amount: 12.5,
     limit: 30,
     unit: '¥',
-    display: '剩余 ¥17.50 / ¥30.00',
+    display: '剩余 ¥17.50 / ¥30.00 · 其中 ¥12.50 于 2099-01-15 08:00 到期作废',
     runsOutAt: '2099-01-15T00:00:00.000Z',
     runsOut: 12.5,
   })
@@ -73,8 +73,8 @@ test('usage 读取控制台余额与赠金并映射为 magpie 额度', async () 
   assert.deepEqual(out.windows[1], {
     name: '余额（赠金 + 充值）',
     balance: 52.5,
-    balanceText: '¥ 52.50',
-    display: '¥ 52.50（赠金 ¥17.50 + 充值 ¥35.00）',
+    balanceText: '¥ 52.50（赠金 ¥17.50 2099-01-15 08:00 到期 + 充值 ¥35.00 长期有效）',
+    display: '¥ 52.50（赠金 ¥17.50 2099-01-15 08:00 到期 + 充值 ¥35.00 长期有效）',
     unit: '¥',
   })
   assert.equal(out.windows[1].resetsAt, undefined)
@@ -83,6 +83,33 @@ test('usage 读取控制台余额与赠金并映射为 magpie 额度', async () 
   assert.equal(calls.length, 2)
   assert.ok(calls.every((c) => c.init.headers.Cookie === 'sid=test-session'))
   assert.ok(calls.every((c) => c.init.headers.Referer === 'https://chat.ant-ling.com/platform/finance/recharge'))
+})
+
+test('全部是赠金时：余额窗口直接写明当月底到期作废，不显示“充值 ¥0.00”', () => {
+  const out = usageFromConsole(
+    { balance: '9.85', availableBalance: '9.85' },
+    { credits: [{ id: 'monthly', creditAmount: 10, remainingAmount: 9.85, expireTime: '2027-01-31T15:59:59Z' }] },
+  )
+  assert.equal(out.windows.length, 2)
+  assert.deepEqual(out.windows[0], {
+    name: '赠金',
+    used: 100 * (10 - 9.85) / 10,
+    amount: 0.15,
+    limit: 10,
+    unit: '¥',
+    display: '剩余 ¥9.85 / ¥10.00 · 2027-01-31 23:59 到期作废',
+    runsOutAt: '2027-01-31T15:59:59.000Z',
+    runsOut: 9.85,
+  })
+  assert.deepEqual(out.windows[1], {
+    name: '余额（赠金）',
+    balance: 9.85,
+    balanceText: '¥ 9.85（全部 ¥9.85 为赠金，2027-01-31 23:59 到期作废）',
+    display: '¥ 9.85（全部 ¥9.85 为赠金，2027-01-31 23:59 到期作废）',
+    unit: '¥',
+  })
+  assert.equal(out.windows[1].resetsAt, undefined)
+  assert.equal(out.windows[1].runsOutAt, undefined)
 })
 
 test('usage 未绑定控制台会话时给出可操作提示，不再显示暂无额度数据', async () => {
@@ -138,8 +165,8 @@ test('没有赠金时仍显示钱包余额，不显示暂无额度数据', async
   assert.deepEqual(out.windows[0], {
     name: '余额（赠金 + 充值）',
     balance: 0,
-    balanceText: '¥ 0.00',
-    display: '¥ 0.00（赠金 ¥0.00 + 充值 ¥0.00）',
+    balanceText: '¥ 0.00（无可用余额）',
+    display: '¥ 0.00（无可用余额）',
     unit: '¥',
   })
   assert.equal(out.windows[0].resetsAt, undefined)
@@ -168,8 +195,8 @@ test('已过期或余额为零的赠金不计入总额', () => {
   assert.deepEqual(out.windows[1], {
     name: '余额（赠金 + 充值）',
     balance: 9.99,
-    balanceText: '¥ 9.99',
-    display: '¥ 9.99（赠金 ¥2.25 + 充值 ¥7.74）',
+    balanceText: '¥ 9.99（赠金 ¥2.25 + 充值 ¥7.74 长期有效）',
+    display: '¥ 9.99（赠金 ¥2.25 + 充值 ¥7.74 长期有效）',
     unit: '¥',
   })
   assert.equal(out.windows[1].resetsAt, undefined)
@@ -189,8 +216,8 @@ test('兼容解包后的响应与数字字符串', () => {
   assert.deepEqual(out.windows[1], {
     name: '余额（赠金 + 充值）',
     balance: 7.25,
-    balanceText: '¥ 7.25',
-    display: '¥ 7.25（赠金 ¥3.50 + 充值 ¥3.75）',
+    balanceText: '¥ 7.25（赠金 ¥3.50 + 充值 ¥3.75 长期有效）',
+    display: '¥ 7.25（赠金 ¥3.50 + 充值 ¥3.75 长期有效）',
     unit: '¥',
   })
   assert.equal(out.windows[1].resetsAt, undefined)

@@ -58,8 +58,8 @@ Usage data comes from the Ant Ling console's read-only billing endpoints:
 
 These endpoints require the console Cookie session; the model API Key (`sk-…`) alone cannot query billing data. The plugin shows the following in magpie:
 
-- **Gift credits**: aggregates all unexpired credits with a positive remaining amount. It reports a real progress window with `used` / `amount` / `limit` / `unit: "¥"`, computed from the sum of `creditAmount` and the sum of `remainingAmount`, plus `display` (`剩余 ¥x / ¥y`, i.e. remaining / total). It also sets `runsOutAt` / `runsOut` from the earliest-expiring credit for expiry reminders.
-- **Balance (gift credits + top-up)**: uses the console `availableBalance` as the wallet balance; `display` splits it into gift credits and top-up amount. This is a pure balance window and does not set `resetsAt` (top-up money does not expire, and the whole balance does not reset at month end); expiry of this month's gift voucher is expressed by the gift-credits window's `runsOutAt` / `runsOut`. The outer top-level `balance` text is no longer reported separately; this window is the single place for it.
+- **Gift credits**: aggregates all unexpired credits with a positive remaining amount. It reports a real progress window with `used` / `amount` / `limit` / `unit: "¥"`, computed from the sum of `creditAmount` and the sum of `remainingAmount`; `display` is `剩余 ¥x / ¥y · 2027-01-31 23:59 到期作废` (remaining / total, followed by expiry; with several credits it says which part expires when). It also sets `runsOutAt` / `runsOut` from the earliest-expiring credit for expiry reminders.
+- **Balance**: uses the console `availableBalance` as the wallet balance, names the window by what it actually contains, and states expiry semantics explicitly: when everything is gift credit the window is `余额（赠金）` and `balanceText` / `display` reads `¥ 9.85（全部 ¥9.85 为赠金，2027-01-31 23:59 到期作废）`; when both gift credit and top-up exist it is `余额（赠金 + 充值）` and spells out `赠金 ¥x … 到期 + 充值 ¥y 长期有效`; when only top-up exists it is `余额（充值）`, `全部为充值余额，长期有效`. This is a pure balance window and does not set `resetsAt` (gift credit expires rather than resets, and top-up money does not expire); expiry is expressed by the gift-credits window's `runsOutAt` / `runsOut` and by this window's text. The outer top-level `balance` text is no longer reported separately; this window is the single place for it.
 - **Ant Ling open platform**: returned as the `plan` name.
 - If there are no gift credits but there is a wallet balance, the balance window is still shown. On API errors or an expired session, the plugin returns a clear error instead of showing "暂无额度数据" (no usage data).
 
@@ -115,7 +115,7 @@ node --check index.mjs
 npm test
 ```
 
-`tests/antling.test.mjs` contains 10 tests covering usage mapping (gift-credit progress window and balance window), missing-session / expired-session hints, wallet balance when there are no credits, expired-credit filtering, response unwrapping, session-expiry detection, API error hints, and ensuring the loader and both sign-in methods remain available.
+`tests/antling.test.mjs` contains 11 tests covering usage mapping (gift-credit progress window and balance window), all-gift expiry wording, missing-session / expired-session hints, wallet balance when there are no credits, expired-credit filtering, response unwrapping, session-expiry detection, API error hints, and ensuring the loader and both sign-in methods remain available.
 
 ## License
 

@@ -193,6 +193,14 @@ function fmtMoney(value) {
   return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
+/** ISO 时刻 → 北京时间 "YYYY-MM-DD HH:mm"（文案里给人看的到期时间） */
+function fmtBeijingMinute(value) {
+  const ms = Date.parse(value)
+  if (Number.isNaN(ms)) return ''
+  const bj = new Date(ms + 8 * 3600_000).toISOString()
+  return `${bj.slice(0, 10)} ${bj.slice(11, 16)}`
+}
+
 function round(value, digits = 6) {
   const f = 10 ** digits
   return Math.round(value * f) / f
@@ -280,15 +288,23 @@ function usageFromConsole(balanceData, creditsData, { accountName } = {}) {
     (sum, credit) => sum + (toNumber(credit.creditAmount) ?? 0),
     0,
   ))
+  const expiring = activeCredits
+    .map((credit) => ({
+      iso: isoOf(credit.expireTime),
+      remaining: toNumber(credit.remainingAmount) ?? 0,
+    }))
+    .filter((credit) => credit.iso)
+    .sort((a, b) => Date.parse(a.iso) - Date.parse(b.iso))
+  const soonest = expiring[0]
+  const soonestAt = soonest ? fmtBeijingMinute(soonest.iso) : ''
+  const soonestLeft = soonest ? round(Math.min(creditsRemaining, soonest.remaining)) : 0
   if (creditsRemaining > 0 && creditsTotal > 0) {
-    const expiring = activeCredits
-      .map((credit) => ({
-        iso: isoOf(credit.expireTime),
-        remaining: toNumber(credit.remainingAmount) ?? 0,
-      }))
-      .filter((credit) => credit.iso)
-      .sort((a, b) => Date.parse(a.iso) - Date.parse(b.iso))
-    const soonest = expiring[0]
+    let giftDisplay = `剩余 ¥${fmtMoney(creditsRemaining)} / ¥${fmtMoney(creditsTotal)}`
+    if (soonestAt) {
+      giftDisplay += soonestLeft >= creditsRemaining
+        ? ` · ${soonestAt} 到期作废`
+        : ` · 其中 ¥${fmtMoney(soonestLeft)} 于 ${soonestAt} 到期作废`
+    }
 
     const window = {
       name: activeCredits.length > 1 ? `赠金（${activeCredits.length} 笔）` : '赠金',
@@ -297,11 +313,11 @@ function usageFromConsole(balanceData, creditsData, { accountName } = {}) {
       amount: round(creditsTotal - creditsRemaining),
       limit: creditsTotal,
       unit: '¥',
-      display: `剩余 ¥${fmtMoney(creditsRemaining)} / ¥${fmtMoney(creditsTotal)}`,
+      display: giftDisplay,
     }
     if (soonest) {
       window.runsOutAt = soonest.iso
-      window.runsOut = round(Math.min(creditsRemaining, soonest.remaining))
+      window.runsOut = soonestLeft
     }
     windows.push(window)
   }
@@ -319,11 +335,33 @@ function usageFromConsole(balanceData, creditsData, { accountName } = {}) {
   // 窗口用 runsOutAt / runsOut 表达，充值余额没有到期时间。
   if (available !== undefined) {
     const recharged = round(Math.max(0, available - creditsRemaining))
+    let name = '余额（赠金 + 充值）'
+    let note
+    if (creditsRemaining > 0 && recharged > 0) {
+      // 赠金当月有效、充值长期有效：分开写清，不把整笔钱说成会过期
+      note = `赠金 ¥${fmtMoney(creditsRemaining)}${soonestAt ? ` ${soonestAt} 到期` : ''} + 充值 ¥${fmtMoney(recharged)} 长期有效`
+    } else if (creditsRemaining > 0) {
+      name = '余额（赠金）'
+      if (soonestAt) {
+        const lapsing = soonestLeft >= creditsRemaining
+          ? `全部 ¥${fmtMoney(creditsRemaining)}`
+          : `其中 ¥${fmtMoney(soonestLeft)}`
+        note = `${lapsing} 为赠金，${soonestAt} 到期作废`
+      } else {
+        note = `全部 ¥${fmtMoney(creditsRemaining)} 为赠金，无到期时间`
+      }
+    } else if (recharged > 0) {
+      name = '余额（充值）'
+      note = `全部 ¥${fmtMoney(recharged)} 为充值余额，长期有效`
+    } else {
+      note = '无可用余额'
+    }
+    const walletText = `¥ ${fmtMoney(available)}（${note}）`
     windows.push({
-      name: '余额（赠金 + 充值）',
+      name,
       balance: available,
-      balanceText: `¥ ${fmtMoney(available)}`,
-      display: `¥ ${fmtMoney(available)}（赠金 ¥${fmtMoney(creditsRemaining)} + 充值 ¥${fmtMoney(recharged)}）`,
+      balanceText: walletText,
+      display: walletText,
       unit: '¥',
     })
   }
