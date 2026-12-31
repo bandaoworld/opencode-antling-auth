@@ -59,11 +59,11 @@ Usage data comes from the Ant Ling console's read-only billing endpoints:
 These endpoints require the console Cookie session; the model API Key (`sk-…`) alone cannot query billing data. The plugin shows the following in magpie:
 
 - **Gift credits**: aggregates all unexpired credits with a positive remaining amount. It reports a real progress window with `used` / `amount` / `limit` / `unit: "¥"`, computed from the sum of `creditAmount` and the sum of `remainingAmount`, plus `display` (`剩余 ¥x / ¥y`, i.e. remaining / total). It also sets `runsOutAt` / `runsOut` from the earliest-expiring credit for expiry reminders.
-- **Balance (gift credits + top-up)**: uses the console `availableBalance` as the wallet balance; `display` splits it into gift credits and top-up amount. `resetsAt` is estimated at the end of the calendar month for the monthly credit refresh. The outer top-level `balance` text is no longer reported separately; this window is the single place for it.
+- **Balance (gift credits + top-up)**: uses the console `availableBalance` as the wallet balance; `display` splits it into gift credits and top-up amount. This is a pure balance window and does not set `resetsAt` (top-up money does not expire, and the whole balance does not reset at month end); expiry of this month's gift voucher is expressed by the gift-credits window's `runsOutAt` / `runsOut`. The outer top-level `balance` text is no longer reported separately; this window is the single place for it.
 - **Ant Ling open platform**: returned as the `plan` name.
 - If there are no gift credits but there is a wallet balance, the balance window is still shown. On API errors or an expired session, the plugin returns a clear error instead of showing "暂无额度数据" (no usage data).
 
-> Billing rules (official "计量计费服务升级说明" / billing service upgrade notice, FAQ #11): `availableBalance` is the sum of gift-credit vouchers and top-up balance. The monthly ¥10 Token voucher is issued on the 1st of each month, is valid only for that month, and does not roll over at month end. `resetsAt` is an estimate based on this rule; the Ant Ling console is authoritative.
+> Billing rules (official "计量计费服务升级说明" / billing service upgrade notice, FAQ #9 and #11): `availableBalance` is the sum of gift-credit vouchers and top-up balance. The monthly ¥10 Token voucher is issued on the 1st of each month, is valid only for that month, and does not roll over at month end; top-up balance does not expire. Gift-voucher expiry follows `credits[].expireTime` from the console and is reported via the gift-credits window's `runsOutAt`; top-up balance has no expiry time.
 
 ### Where sign-in information is stored
 

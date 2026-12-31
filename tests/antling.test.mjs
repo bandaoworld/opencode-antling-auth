@@ -68,16 +68,17 @@ test('usage 读取控制台余额与赠金并映射为 magpie 额度', async () 
     runsOutAt: '2099-01-15T00:00:00.000Z',
     runsOut: 12.5,
   })
-  // availableBalance = 赠金 + 充值：并入统一的余额窗口，外层不再单独显示 balance
-  const { resetsAt: _r1, ...balWin } = out.windows[1]
-  assert.deepEqual(balWin, {
+  // availableBalance = 赠金 + 充值：并入统一的余额窗口，外层不再单独显示 balance；
+  // 钱包窗口不带 resetsAt（充值不到期），本月券的到期由赠金窗口的 runsOutAt 表达
+  assert.deepEqual(out.windows[1], {
     name: '余额（赠金 + 充值）',
     balance: 52.5,
     balanceText: '¥ 52.50',
     display: '¥ 52.50（赠金 ¥17.50 + 充值 ¥35.00）',
     unit: '¥',
   })
-  assert.ok(out.windows[1].resetsAt)
+  assert.equal(out.windows[1].resetsAt, undefined)
+  assert.equal('used' in out.windows[1], false)
 
   assert.equal(calls.length, 2)
   assert.ok(calls.every((c) => c.init.headers.Cookie === 'sid=test-session'))
@@ -134,14 +135,14 @@ test('没有赠金时仍显示钱包余额，不显示暂无额度数据', async
   assert.equal(out.error, undefined)
   assert.equal(out.balance, undefined)
   assert.equal(out.windows.length, 1)
-  const { resetsAt: _r0, ...balWin0 } = out.windows[0]
-  assert.deepEqual(balWin0, {
+  assert.deepEqual(out.windows[0], {
     name: '余额（赠金 + 充值）',
     balance: 0,
     balanceText: '¥ 0.00',
     display: '¥ 0.00（赠金 ¥0.00 + 充值 ¥0.00）',
     unit: '¥',
   })
+  assert.equal(out.windows[0].resetsAt, undefined)
 })
 
 test('已过期或余额为零的赠金不计入总额', () => {
@@ -164,15 +165,14 @@ test('已过期或余额为零的赠金不计入总额', () => {
   assert.equal(out.windows[0].limit, 3)
   assert.equal(out.windows[0].display, '剩余 ¥2.25 / ¥3.00')
   assert.equal(out.windows[0].runsOutAt, undefined)
-  const { resetsAt: _rm, ...balWinM } = out.windows[1]
-  assert.deepEqual(balWinM, {
+  assert.deepEqual(out.windows[1], {
     name: '余额（赠金 + 充值）',
     balance: 9.99,
     balanceText: '¥ 9.99',
     display: '¥ 9.99（赠金 ¥2.25 + 充值 ¥7.74）',
     unit: '¥',
   })
-  assert.ok(out.windows[1].resetsAt)
+  assert.equal(out.windows[1].resetsAt, undefined)
 })
 
 test('兼容解包后的响应与数字字符串', () => {
@@ -186,15 +186,14 @@ test('兼容解包后的响应与数字字符串', () => {
   assert.equal(out.windows[0].amount, 1.5)
   assert.equal(out.windows[0].limit, 5)
   assert.equal(out.windows[0].display, '剩余 ¥3.50 / ¥5.00')
-  const { resetsAt: _r1, ...balWin } = out.windows[1]
-  assert.deepEqual(balWin, {
+  assert.deepEqual(out.windows[1], {
     name: '余额（赠金 + 充值）',
     balance: 7.25,
     balanceText: '¥ 7.25',
     display: '¥ 7.25（赠金 ¥3.50 + 充值 ¥3.75）',
     unit: '¥',
   })
-  assert.ok(out.windows[1].resetsAt)
+  assert.equal(out.windows[1].resetsAt, undefined)
 })
 
 test('unwrapConsole 解包 data 并把控制台业务错误抛出', () => {

@@ -311,10 +311,12 @@ function usageFromConsole(balanceData, creditsData, { accountName } = {}) {
   }
 
   const out = { windows, plan: '百灵开放平台' }
-  // 官方计费升级说明：availableBalance = 赠金抵扣券 + 充值余额之和；每月 1 日发放
-  // 10 元 Token 抵扣券，仅当月有效、月末到期不结转。外层 balance 不再单独显示，
-  // 统一并入「余额（赠金 + 充值）」窗口：magpie 的顶层 balance 只是文本，
-  // 余额窗口才参与路由、画进度条，也和赠金不再分开两处显示。
+  // 官方计费升级说明：availableBalance = 赠金抵扣券 + 充值余额之和；每月 1 日
+  // 发放的 10 元 Token 抵扣券仅当月有效、月末到期不结转；充值余额不过期。
+  // 外层 balance 不再单独显示，统一并入「余额（赠金 + 充值）」钱包窗口。
+  // 钱包窗口不要带 resetsAt：magpie 会把钱包当周期窗口显示「Resets <月末>」，
+  // 并把它当作月末刷新/到期的窗口参与路由；本月赠金券的到期由上面的「赠金」
+  // 窗口用 runsOutAt / runsOut 表达，充值余额没有到期时间。
   if (available !== undefined) {
     const recharged = round(Math.max(0, available - creditsRemaining))
     windows.push({
@@ -323,19 +325,10 @@ function usageFromConsole(balanceData, creditsData, { accountName } = {}) {
       balanceText: `¥ ${fmtMoney(available)}`,
       display: `¥ ${fmtMoney(available)}（赠金 ¥${fmtMoney(creditsRemaining)} + 充值 ¥${fmtMoney(recharged)}）`,
       unit: '¥',
-      // 月度 10 元抵扣券当月有效：按自然月末日估算下个刷新点
-      resetsAt: nextMonthEndIso(),
     })
   }
   if (accountName) out.user = String(accountName)
   return out
-}
-
-/** 月度抵扣券每月 1 日发放、当月有效：下个刷新点取下个月最后一天 23:59:59（本地时区）。 */
-function nextMonthEndIso() {
-  const now = new Date()
-  const end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59)
-  return end.toISOString()
 }
 
 function isSessionMissing(error) {
